@@ -1,5 +1,6 @@
-import { Download, FilePlus2, LoaderCircle } from 'lucide-react'
+import { Download, FilePlus2, ImagePlus, LoaderCircle } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { maxPageMm, paperNames } from './model'
 import type { SizeSettings } from './model'
 import { useObjectUrl } from './preview'
@@ -49,9 +50,17 @@ export function FilePicker({ pdfOnly = false, hasFiles, disabled, onFiles }: {
   onFiles: (files: File[]) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const button = pdfOnly ? (hasFiles ? 'PDFを入れ替え' : 'PDFを選ぶ') : (hasFiles ? 'ファイルを追加' : 'ファイルを選ぶ')
   const loading = disabled && !hasFiles
+
+  function readSelection(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ''
+    if (files.length) onFiles(files)
+  }
+
   return <div className={`drop-area ${dragging ? 'dragging' : ''}`}
     onDragOver={(event) => {
       if (!event.dataTransfer.types.includes('Files')) return
@@ -70,17 +79,20 @@ export function FilePicker({ pdfOnly = false, hasFiles, disabled, onFiles }: {
     }}>
     <input ref={input} type="file" name="files" aria-label={pdfOnly ? '分割するPDFを選択' : '結合するファイルを選択'}
       accept={pdfOnly ? '.pdf,application/pdf' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'}
-      multiple={!pdfOnly} disabled={disabled} hidden onChange={(event) => {
-        const files = Array.from(event.currentTarget.files ?? [])
-        event.currentTarget.value = ''
-        if (files.length) onFiles(files)
-      }} />
-    <button type="button" className="button secondary" disabled={disabled} onClick={() => input.current?.click()}>
-      {loading
-        ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
-        : <FilePlus2 size={17} aria-hidden="true" />}
-      <span aria-live="polite">{loading ? '読み込み中…' : button}</span>
-    </button>
+      multiple={!pdfOnly} disabled={disabled} hidden onChange={readSelection} />
+    {!pdfOnly && <input ref={imageInput} type="file" name="images" aria-label="結合する画像を選択"
+      accept="image/jpeg,image/png" multiple disabled={disabled} hidden onChange={readSelection} />}
+    <div className="picker-actions">
+      {!pdfOnly && <button type="button" className="button secondary" disabled={disabled} onClick={() => imageInput.current?.click()}>
+        <ImagePlus size={17} aria-hidden="true" /> 画像を選ぶ
+      </button>}
+      <button type="button" className="button secondary" disabled={disabled} onClick={() => input.current?.click()}>
+        {loading
+          ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
+          : <FilePlus2 size={17} aria-hidden="true" />}
+        <span aria-live="polite">{loading ? '読み込み中…' : button}</span>
+      </button>
+    </div>
     {!pdfOnly && <span className="formats">PDF / JPEG / PNG</span>}
   </div>
 }

@@ -83,8 +83,22 @@ async function verify(engine, mobile) {
     const photo = { name: '写真.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]) }
 
     const merge = page.locator('#merge')
-    await merge.locator('input[type=file]').setInputFiles([image, pdf, photo])
-    await merge.getByRole('button', { name: '写真.jpgを上へ移動' }).click()
+    const [imagePicker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      merge.getByRole('button', { name: '画像を選ぶ' }).click(),
+    ])
+    assert.equal(imagePicker.isMultiple(), true)
+    assert.equal(await imagePicker.element().getAttribute('accept'), 'image/jpeg,image/png')
+    await imagePicker.setFiles([image, photo])
+    await merge.getByRole('button', { name: '図版.pngをプレビュー' }).waitFor()
+    await merge.getByRole('button', { name: '写真.jpgをプレビュー' }).waitFor()
+    const [filePicker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      merge.getByRole('button', { name: 'ファイルを追加' }).click(),
+    ])
+    assert.equal(filePicker.isMultiple(), true)
+    await filePicker.setFiles(pdf)
+    await merge.getByRole('button', { name: '原稿.pdfをプレビュー' }).waitFor()
     await merge.getByRole('button', { name: '写真.jpgを上へ移動' }).click()
     await merge.getByText('31.75 × 63.5 mm', { exact: true }).waitFor()
     await merge.getByRole('button', { name: '図版.pngのサイズ設定' }).click()
@@ -102,7 +116,7 @@ async function verify(engine, mobile) {
     await merge.getByRole('button', { name: '次のページ' }).click()
     await merge.getByRole('img', { name: 'PDFの2ページ目' }).waitFor()
     if (mobile) {
-      await merge.locator('input[type=file]').setInputFiles(additional)
+      await merge.locator('input[name=files]').setInputFiles(additional)
     } else {
       await merge.locator('.drop-area').evaluate((target, data) => {
         const transfer = new DataTransfer()
@@ -143,7 +157,12 @@ async function verify(engine, mobile) {
 
     await page.getByRole('button', { name: '分割・抽出' }).click()
     const split = page.locator('#split')
-    await split.locator('input[type=file]').setInputFiles(pdf)
+    const [pdfPicker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      split.getByRole('button', { name: 'PDFを選ぶ' }).click(),
+    ])
+    assert.equal(pdfPicker.isMultiple(), false)
+    await pdfPicker.setFiles(pdf)
     await split.getByRole('img', { name: 'PDFの1ページ目' }).waitFor()
     await split.getByLabel('取り出すページ').fill('3')
     await split.getByRole('button', { name: 'PDFを作成' }).click()
