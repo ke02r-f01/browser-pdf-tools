@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FileImage, FileText, Layers, LockKeyhole, Plus, Ruler, Scissors, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, FileImage, FileText, Layers, Plus, Ruler, Scissors, X } from 'lucide-react'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { FilePicker, Output, SizeFields, useJob } from './controls'
@@ -23,10 +23,8 @@ function ErrorList({ job }: { job: ReturnType<typeof useJob> }) {
   </div>
 }
 
-function PdfNote({ forms }: { forms: boolean }) {
-  return <p className="hint pdf-note">
-    {forms ? 'このPDFにはフォームが含まれます。入力内容・フォームの保持には対応していません。' : '電子署名・入力フォーム・しおりの保持には対応していません。'}
-  </p>
+function FormNotice() {
+  return <p className="form-notice">入力フォームの保持には対応していません。</p>
 }
 
 function Merge({ active }: { active: boolean }) {
@@ -113,13 +111,9 @@ function Merge({ active }: { active: boolean }) {
     })
   }
 
-  return <form className="workspace" aria-labelledby="merge-heading" method="post" noValidate onSubmit={(event) => { event.preventDefault(); if (sources.length) exportPdf() }}>
+  return <form className="workspace" aria-labelledby="merge-tool" method="post" noValidate onSubmit={(event) => { event.preventDefault(); if (sources.length) exportPdf() }}>
     <div className="work-column">
       <section className="card work-card">
-        <div className="section-top">
-          <div><h2 id="merge-heading">結合するファイル</h2><p className="hint">上から順に、1つのPDFにまとめます。</p></div>
-          {!!sources.length && <span className="count">{sources.length} ファイル</span>}
-        </div>
         <ErrorList job={job} />
         <FilePicker hasFiles={sources.length > 0} disabled={Boolean(job.busy)} onFiles={add} />
         {!!sources.length && <ol className="file-list">
@@ -166,12 +160,11 @@ function Merge({ active }: { active: boolean }) {
             </li>
           })}
         </ol>}
-        {sources.some((source) => source.kind === 'pdf') && <PdfNote forms={sources.some((source) => source.kind === 'pdf' && source.hasForms)} />}
+        {sources.some((source) => source.kind === 'pdf' && source.hasForms) && <FormNotice />}
       </section>
       <section className="card work-card settings-card">
         <fieldset disabled={Boolean(job.busy)}>
           <legend><Ruler size={19} aria-hidden="true" /> 画像のページ設定</legend>
-          <p className="hint">すべての画像に適用します。画像ごとの設定で上書きできます。</p>
           <SizeFields settings={settings} onChange={changeSize} />
         </fieldset>
         <label className="field filename-field"><span>出力ファイル名</span>
@@ -179,10 +172,10 @@ function Merge({ active }: { active: boolean }) {
         </label>
       </section>
     </div>
-    <div className="side-column">
-      {active && <Preview source={selected} settings={selected ? overrides[selected.id] ?? settings : settings} sourcePage={sourcePage} current={current} total={total} onPage={setPage} />}
-      <Output name={outputName} detail={`${total} ページ`} ready={total > 0} busy={job.busy} output={job.output} submit="PDFを作成" />
-    </div>
+    {selected && <div className="side-column">
+      {active && <Preview source={selected} settings={overrides[selected.id] ?? settings} sourcePage={sourcePage} current={current} total={total} onPage={setPage} />}
+      <Output name={outputName} detail={`${total} ページ`} busy={job.busy} output={job.output} submit="PDFを作成" />
+    </div>}
   </form>
 }
 
@@ -241,12 +234,9 @@ function Split({ active }: { active: boolean }) {
     })
   }
 
-  return <form className="workspace" aria-labelledby="split-heading" method="post" noValidate onSubmit={(event) => { event.preventDefault(); exportPdf() }}>
+  return <form className="workspace" aria-labelledby="split-tool" method="post" noValidate onSubmit={(event) => { event.preventDefault(); exportPdf() }}>
     <div className="work-column">
       <section className="card work-card">
-        <div className="section-top">
-          <div><h2 id="split-heading">分割するPDF</h2><p className="hint">1つのPDFから必要なページを取り出します。</p></div>
-        </div>
         <ErrorList job={job} />
         <FilePicker pdfOnly hasFiles={Boolean(source)} disabled={Boolean(job.busy)} onFiles={add} />
         {source && <>
@@ -257,7 +247,7 @@ function Split({ active }: { active: boolean }) {
             </div>
             <button className="icon-button remove" type="button" aria-label="分割するPDFを削除" disabled={Boolean(job.busy)} onClick={() => { setSource(undefined); setPage(1); job.clear() }}><X size={17} /></button>
           </div>
-          <PdfNote forms={source.hasForms} />
+          {source.hasForms && <FormNotice />}
         </>}
       </section>
       <section className="card work-card settings-card">
@@ -271,15 +261,13 @@ function Split({ active }: { active: boolean }) {
           </div>
           {mode === 'extract' && <label className="field range-field">
             <span>取り出すページ</span>
-            <input name="extract-pages" placeholder="1, 3-5, 8" autoComplete="off" spellCheck={false} aria-describedby="extract-hint"
+            <input name="extract-pages" placeholder="1, 3-5, 8" autoComplete="off" spellCheck={false}
               value={extract} onChange={(event) => { setExtract(event.target.value); job.clear() }} />
-            <small id="extract-hint" className="hint">例の「1, 3-5, 8」は5ページを1つのPDFにまとめます。</small>
           </label>}
           {mode === 'ranges' && <div className="range-field">
-            <p className="hint" id="ranges-hint">各範囲が別々のPDFになります。例は「1-3」と「4-8」です。</p>
             {ranges.map((range, index) => <div key={range.id} className="range-row">
               <label className="field"><span>範囲 {index + 1}</span>
-                <input name={`range-${range.id}`} aria-describedby="ranges-hint" autoComplete="off" spellCheck={false}
+                <input name={`range-${range.id}`} placeholder={index === 0 ? '1-3' : undefined} autoComplete="off" spellCheck={false}
                   value={range.value} onChange={(event) => {
                     setRanges(ranges.map((item) => item.id === range.id ? { ...item, value: event.target.value } : item))
                     job.clear()
@@ -293,18 +281,17 @@ function Split({ active }: { active: boolean }) {
               job.clear()
             }}><Plus size={17} aria-hidden="true" /> 範囲を追加</button>
           </div>}
-          {mode === 'each' && <p className="hint range-field">すべてのページを1ページずつのPDFに分けます。複数のPDFはZIPにまとめます。</p>}
         </fieldset>
         <label className="field filename-field"><span>出力ファイル名</span>
           <input name="split-filename" value={name} placeholder={prefix} maxLength={160} disabled={Boolean(job.busy)} onChange={(event) => { setName(event.target.value); job.clear() }} />
         </label>
       </section>
     </div>
-    <div className="side-column">
+    {source && <div className="side-column">
       {active && <Preview source={source} settings={defaultSize} sourcePage={page} current={page} total={total} onPage={setPage} />}
-      <Output name={outputName} detail={total ? (extractCount !== undefined ? `${extractCount} ページ / 1 PDF` : `${count} PDF`) : '出力待ち'} ready={Boolean(source)}
+      <Output name={outputName} detail={extractCount !== undefined ? `${extractCount} ページ / 1 PDF` : `${count} PDF`}
         busy={job.busy} output={job.output} submit={mode === 'extract' ? 'PDFを作成' : '分割ファイルを作成'} />
-    </div>
+    </div>}
   </form>
 }
 
@@ -312,17 +299,12 @@ function App() {
   const [tool, setTool] = useState<'merge' | 'split'>('merge')
   return <>
     <header className="site-header"><div className="shell header-inner">
-      <div className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} width="39" height="39" alt="" /><span>PDF工房</span></div>
-      <div className="privacy"><LockKeyhole size={15} aria-hidden="true" /> ブラウザ内で処理</div>
+      <h1 className="brand"><img src={`${import.meta.env.BASE_URL}favicon.svg`} width="39" height="39" alt="" />PDF工房</h1>
     </div></header>
     <main className="shell main">
-      <div className="intro">
-        <h1>画像とPDFを、<wbr />ひとつに。</h1>
-        <p>PDFの結合・分割と、画像のPDF化。ファイルは端末の外に送信されません。</p>
-      </div>
       <nav className="tools" aria-label="PDFの操作">
-        <button type="button" aria-pressed={tool === 'merge'} aria-controls="merge" onClick={() => setTool('merge')}><Layers size={18} aria-hidden="true" /> 結合・PDF化</button>
-        <button type="button" aria-pressed={tool === 'split'} aria-controls="split" onClick={() => setTool('split')}><Scissors size={18} aria-hidden="true" /> 分割・抽出</button>
+        <button id="merge-tool" type="button" aria-pressed={tool === 'merge'} aria-controls="merge" onClick={() => setTool('merge')}><Layers size={18} aria-hidden="true" /> 結合・PDF化</button>
+        <button id="split-tool" type="button" aria-pressed={tool === 'split'} aria-controls="split" onClick={() => setTool('split')}><Scissors size={18} aria-hidden="true" /> 分割・抽出</button>
       </nav>
       <div id="merge" hidden={tool !== 'merge'}><Merge active={tool === 'merge'} /></div>
       <div id="split" hidden={tool !== 'split'}><Split active={tool === 'split'} /></div>

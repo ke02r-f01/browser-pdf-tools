@@ -50,7 +50,9 @@ async function verify(engine, mobile) {
     page.on('pageerror', (error) => errors.push(error.message))
     const app = await page.goto(appUrl)
     assert.equal(app.status(), 200)
-    await page.getByRole('heading', { level: 1 }).waitFor()
+    await page.getByRole('heading', { name: 'PDF工房', level: 1 }).waitFor()
+    assert.doesNotMatch(await page.locator('body').innerText(), /ひとつに。|ブラウザ内で処理|ここにドロップ/)
+    assert.equal(await page.getByRole('region', { name: 'ページプレビュー' }).count(), 0)
     await page.screenshot({ path: `artifacts/${mobile ? 'mobile' : 'desktop'}-empty.png`, fullPage: true })
 
     const sample = await PDFDocument.create()

@@ -1,4 +1,4 @@
-import { Download, FilePlus2, LoaderCircle, Upload } from 'lucide-react'
+import { Download, FilePlus2, LoaderCircle } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { maxPageMm, paperNames } from './model'
 import type { SizeSettings } from './model'
@@ -50,8 +50,9 @@ export function FilePicker({ pdfOnly = false, hasFiles, disabled, onFiles }: {
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  const button = hasFiles ? (pdfOnly ? 'PDFを入れ替え' : 'ファイルを追加') : 'ファイルを選ぶ'
-  return <div className={`drop-area ${dragging ? 'dragging' : ''} ${hasFiles ? 'compact' : ''}`}
+  const button = pdfOnly ? (hasFiles ? 'PDFを入れ替え' : 'PDFを選ぶ') : (hasFiles ? 'ファイルを追加' : 'ファイルを選ぶ')
+  const loading = disabled && !hasFiles
+  return <div className={`drop-area ${dragging ? 'dragging' : ''}`}
     onDragOver={(event) => {
       if (!event.dataTransfer.types.includes('Files')) return
       event.preventDefault()
@@ -74,14 +75,13 @@ export function FilePicker({ pdfOnly = false, hasFiles, disabled, onFiles }: {
         event.currentTarget.value = ''
         if (files.length) onFiles(files)
       }} />
-    {!hasFiles && <span className="upload-symbol"><Upload size={22} strokeWidth={1.7} aria-hidden="true" /></span>}
-    <div className="drop-copy">
-      {!hasFiles && <strong>{pdfOnly ? 'PDFをここにドロップ' : '画像やPDFをここにドロップ'}</strong>}
-      <span>{pdfOnly ? 'PDF 1ファイル' : 'PDF / JPEG / PNG'}</span>
-    </div>
     <button type="button" className="button secondary" disabled={disabled} onClick={() => input.current?.click()}>
-      <FilePlus2 size={17} aria-hidden="true" /> {button}
+      {loading
+        ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
+        : <FilePlus2 size={17} aria-hidden="true" />}
+      <span aria-live="polite">{loading ? '読み込み中…' : button}</span>
     </button>
+    {!pdfOnly && <span className="formats">PDF / JPEG / PNG</span>}
   </div>
 }
 
@@ -103,10 +103,7 @@ export function SizeFields({ settings, onChange }: { settings: SizeSettings; onC
         <option value="custom">自由に指定</option>
       </select>
     </div>
-    {settings.mode === 'original' && <>
-      {number('ppi', '解像度（ppi）')}
-      <p className="hint size-hint">画像のピクセル数を維持し、指定のppiでページ寸法に換算します。</p>
-    </>}
+    {settings.mode === 'original' && number('ppi', '解像度（ppi）')}
     {settings.mode === 'paper' && <>
       <div className="field"><label htmlFor={`${id}-paper`}>用紙</label>
         <select id={`${id}-paper`} name={`${id}-paper`} value={settings.paper} onChange={(event) => onChange({ ...settings, paper: event.target.value as SizeSettings['paper'] })}>
@@ -120,28 +117,24 @@ export function SizeFields({ settings, onChange }: { settings: SizeSettings; onC
       </div>
     </>}
     {settings.mode === 'custom' && <>{number('width', '幅（mm）')}{number('height', '高さ（mm）')}</>}
-    {settings.mode !== 'original' && <>{number('margin', '余白（mm）')}
-      <p className="hint size-hint">画像の縦横比を保ち、余白の内側に収めます。</p>
-    </>}
+    {settings.mode !== 'original' && number('margin', '余白（mm）')}
   </div>
 }
 
-export function Output({ name, detail, busy, ready, output, submit }: {
+export function Output({ name, detail, busy, output, submit }: {
   name: string
   detail: string
   busy: string
-  ready: boolean
   output?: { blob: Blob; name: string }
   submit: string
 }) {
   const url = useObjectUrl(output?.blob)
   return <section className="card output-card" aria-label="出力">
-    <div className="output-top">
-      <h2>出力</h2>
+    <div className="output-summary">
+      <p className="output-name" title={name}>{name}</p>
       <span className="measure">{detail}</span>
     </div>
-    <p className="output-name" title={name}>{name}</p>
-    <button className="button primary" type="submit" disabled={Boolean(busy) || !ready}>
+    <button className="button primary" type="submit" disabled={Boolean(busy)}>
       {busy ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
       {busy || submit}
     </button>

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Eye, FileText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { imageLayout } from './model'
@@ -121,7 +121,7 @@ function ImageSheet({ source, settings }: { source: Extract<Source, { kind: 'jpg
 }
 
 export function Preview({ source, settings, sourcePage, current, total, onPage }: {
-  source?: Source
+  source: Source
   settings: SizeSettings
   sourcePage: number
   current: number
@@ -129,11 +129,11 @@ export function Preview({ source, settings, sourcePage, current, total, onPage }
   onPage: (page: number) => void
 }) {
   const [pdfSize, setPdfSize] = useState('')
-  const pdfKey = `${source?.id}-${sourcePage}`
+  const pdfKey = `${source.id}-${sourcePage}`
   const size = pdfSize.startsWith(`${pdfKey}:`) ? pdfSize.slice(pdfKey.length + 1) : ''
   const reportSize = useCallback((value: string) => setPdfSize(`${pdfKey}:${value}`), [pdfKey])
   let dimensions = size
-  if (source && source.kind !== 'pdf') {
+  if (source.kind !== 'pdf') {
     try {
       const layout = imageLayout(settings, source.width, source.height)
       dimensions = mm(layout.width, layout.height)
@@ -144,24 +144,18 @@ export function Preview({ source, settings, sourcePage, current, total, onPage }
   return <section className="card preview-card" aria-label="ページプレビュー">
     <div className="preview-header">
       <h2><Eye size={17} aria-hidden="true" /> プレビュー</h2>
-      {source && <span className="measure">{dimensions}</span>}
+      {dimensions && <span className="measure">{dimensions}</span>}
     </div>
     <div className="preview-stage">
-      {!source && <div className="empty-preview">
-        <div className="paper-drawing" aria-hidden="true">
-          <div className="paper-back" />
-          <div className="paper-front"><FileText size={35} strokeWidth={1.35} /></div>
-        </div>
-        <p>追加したファイルをここに表示</p>
-      </div>}
-      {source?.kind === 'pdf' && <PdfPreview key={source.id} file={source.file} page={sourcePage} onSize={reportSize} />}
-      {source && source.kind !== 'pdf' && <ImageSheet key={source.id} source={source} settings={settings} />}
+      {source.kind === 'pdf'
+        ? <PdfPreview key={source.id} file={source.file} page={sourcePage} onSize={reportSize} />
+        : <ImageSheet key={source.id} source={source} settings={settings} />}
     </div>
     <div className="preview-footer">
-      {source && <span className="preview-filename" title={source.file.name}>{source.file.name}</span>}
+      <span className="preview-filename" title={source.file.name}>{source.file.name}</span>
       <div className="page-controls" aria-label="プレビューのページ送り">
         <button type="button" className="icon-button" aria-label="前のページ" disabled={current <= 1} onClick={() => onPage(current - 1)}><ChevronLeft size={18} /></button>
-        <span aria-live="polite">{total ? current : '–'} / {total || '–'}</span>
+        <span aria-live="polite">{current} / {total}</span>
         <button type="button" className="icon-button" aria-label="次のページ" disabled={current >= total} onClick={() => onPage(current + 1)}><ChevronRight size={18} /></button>
       </div>
     </div>
