@@ -50,6 +50,13 @@ async function verify(engine, mobile) {
     page.on('pageerror', (error) => errors.push(error.message))
     const app = await page.goto(appUrl)
     assert.equal(app.status(), 200)
+    if (engine === chromium) {
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 })
+      await page.context().setOffline(true)
+      const offline = await page.reload()
+      assert.ok(offline.fromServiceWorker())
+      console.log('Offline launch OK, running Chromium tests offline')
+    }
     await page.getByRole('heading', { name: 'PDF工房', level: 1 }).waitFor()
     assert.doesNotMatch(await page.locator('body').innerText(), /ひとつに。|ブラウザ内で処理|ここにドロップ/)
     assert.equal(await page.getByRole('region', { name: 'ページプレビュー' }).count(), 0)
